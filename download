@@ -1,0 +1,92 @@
+from PIL import Image, ImageDraw
+import math
+
+SIZE = 1024
+img = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+
+# Diagonal gradient background (indigo -> violet -> pink) with rounded square shape
+grad = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+top = (79, 70, 229)      # indigo-600
+mid = (147, 51, 234)     # purple-600
+bottom = (236, 72, 153)  # pink-500
+
+for y in range(SIZE):
+    t = y / SIZE
+    if t < 0.5:
+        tt = t / 0.5
+        r = int(top[0] + (mid[0] - top[0]) * tt)
+        g = int(top[1] + (mid[1] - top[1]) * tt)
+        b = int(top[2] + (mid[2] - top[2]) * tt)
+    else:
+        tt = (t - 0.5) / 0.5
+        r = int(mid[0] + (bottom[0] - mid[0]) * tt)
+        g = int(mid[1] + (bottom[1] - mid[1]) * tt)
+        b = int(mid[2] + (bottom[2] - mid[2]) * tt)
+    for x in range(SIZE):
+        grad.putpixel((x, y), (r, g, b, 255))
+
+# Rounded-square mask
+mask = Image.new("L", (SIZE, SIZE), 0)
+mdraw = ImageDraw.Draw(mask)
+radius = int(SIZE * 0.22)
+mdraw.rounded_rectangle([0, 0, SIZE - 1, SIZE - 1], radius=radius, fill=255)
+
+bg = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+bg.paste(grad, (0, 0), mask)
+
+draw = ImageDraw.Draw(bg)
+
+# Soft highlight circle top-left for depth
+highlight = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+hdraw = ImageDraw.Draw(highlight)
+hdraw.ellipse([SIZE*0.05, SIZE*0.05, SIZE*0.65, SIZE*0.55], fill=(255, 255, 255, 40))
+bg = Image.alpha_composite(bg, highlight)
+draw = ImageDraw.Draw(bg)
+
+# White rounded "receipt/card" base behind the cart for contrast
+card_w, card_h = SIZE*0.62, SIZE*0.46
+card_x0 = (SIZE - card_w) / 2
+card_y0 = SIZE*0.30
+draw.rounded_rectangle(
+    [card_x0, card_y0, card_x0 + card_w, card_y0 + card_h],
+    radius=int(SIZE*0.06),
+    fill=(255, 255, 255, 235),
+)
+
+# Shopping cart icon (simple geometric) in the brand purple, centered on the card
+cx, cy = SIZE / 2, SIZE * 0.50
+scale = SIZE * 0.0011
+
+def pt(x, y):
+    return (cx + x * scale, cy + y * scale)
+
+cart_color = (99, 60, 220, 255)
+lw = int(SIZE * 0.028)
+
+# Cart basket (trapezoid outline)
+basket = [pt(-140, -40), pt(140, -40), pt(100, 90), pt(-100, 90)]
+draw.line(basket + [basket[0]], fill=cart_color, width=lw, joint="curve")
+
+# Cart handle
+draw.line([pt(-140, -40), pt(-190, -140), pt(-260, -140)], fill=cart_color, width=lw, joint="curve")
+
+# Basket ribs
+draw.line([pt(-90, -40), pt(-70, 90)], fill=cart_color, width=int(lw*0.6))
+draw.line([pt(0, -40), pt(0, 90)], fill=cart_color, width=int(lw*0.6))
+draw.line([pt(90, -40), pt(70, 90)], fill=cart_color, width=int(lw*0.6))
+
+# Wheels
+wheel_r = SIZE * 0.032
+for wx, wy in [(-70, 150), (60, 150)]:
+    wx_, wy_ = pt(wx, wy)
+    draw.ellipse([wx_-wheel_r, wy_-wheel_r, wx_+wheel_r, wy_+wheel_r], fill=cart_color)
+
+# Little colorful "sparkle" accents (modern/animated feel)
+accent_colors = [(250, 204, 21, 255), (34, 211, 238, 255), (244, 63, 94, 255)]
+accents = [(-320, 260, 26), (300, -300, 20), (280, 300, 16)]
+for (ax, ay, ar), col in zip(accents, accent_colors):
+    ax_, ay_ = pt(ax, ay)
+    draw.ellipse([ax_-ar, ay_-ar, ax_+ar, ay_+ar], fill=col)
+
+bg.save("/home/claude/pos_app/assets/icon/icon.png")
+print("saved")

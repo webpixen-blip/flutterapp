@@ -1,75 +1,58 @@
-# POS Mobile App (Flutter)
+name: pos_app
+description: Multi-tenant POS mobile client (Flutter + Firebase)
+publish_to: 'none'
+version: 1.0.0+1
 
-Multi-tenant POS mobile client that connects to your existing Firebase backend
-(project: `luminous-smithy-498007-m1`). Staff sign in with accounts created via
-your invite-token flow — there is no self-signup in this app.
+environment:
+  sdk: '>=3.3.0 <4.0.0'
 
-## Architecture
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.6
 
-- **Tenant isolation**: `businessId` and `role` are read from Firebase Auth
-  **Custom Claims** (never from client input), set by your Cloud Function when
-  a staff member registers via invite token. See `lib/providers/app_state.dart`.
-- **Firestore paths**: everything is scoped under `businesses/{businessId}/...`
-  in `lib/services/firestore_service.dart`. This mirrors your Security Rules —
-  the client path scoping is a UX convenience, the Rules are the real
-  enforcement boundary.
-- **Roles**: `owner` / `manager` get Inventory management, Staff, and Reports
-  tabs. `cashier` only sees the Sell (POS) and Inventory (read-only) tabs.
+  # Firebase
+  firebase_core: ^3.6.0
+  firebase_auth: ^5.3.1
+  cloud_firestore: ^5.4.4
 
-## Firestore schema this app expects
+  # State management
+  provider: ^6.1.2
 
-```
-businesses/{businessId}/products/{productId}
-  { name, price, stock, category, imageUrl }
+  # Utilities
+  intl: ^0.19.0
+  uuid: ^4.5.1
+  fl_chart: ^0.69.0
 
-businesses/{businessId}/sales/{saleId}
-  { items: [{productId, name, price, quantity}], total, cashierId, cashierName, createdAt }
+  # Security
+  local_auth: ^2.3.0             # biometric app-lock
+  flutter_secure_storage: ^9.2.2  # encrypted local key/value storage
 
-businesses/{businessId}/staff/{staffId}
-  { name, email, role, active }
-```
+  # Modern UI polish
+  google_fonts: ^6.2.1
+  shimmer: ^3.0.0
 
-Adjust `lib/models/*.dart` and `lib/services/firestore_service.dart` if your
-actual field names differ.
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.1
+  flutter_native_splash: ^2.4.1
 
-## Setup
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/icon/
 
-1. Install Flutter SDK (3.24+) if you haven't already.
-2. From this project folder:
-   ```bash
-   flutter pub get
-   ```
-3. Wire up real Firebase config (replaces the placeholder in `firebase_options.dart`):
-   ```bash
-   dart pub global activate flutterfire_cli
-   flutterfire configure --project=luminous-smithy-498007-m1
-   ```
-4. Make sure your Cloud Function that finalizes invite-token registration sets
-   custom claims, e.g.:
-   ```js
-   await admin.auth().setCustomUserClaims(uid, { businessId, role });
-   ```
-   Without this claim, the app will show an error screen after login instead
-   of the dashboard (see `_Root` in `lib/main.dart`).
-5. Run it:
-   ```bash
-   flutter run
-   ```
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/icon/icon.png"
+  min_sdk_android: 23
 
-## What's included
-
-- Email/password login (`login_screen.dart`)
-- POS / checkout screen with product grid + cart, writes a `sales` doc and
-  decrements stock in a single batch (`pos_screen.dart`)
-- Inventory list + add/edit product, manager-only (`inventory_screen.dart`)
-- Staff list with active/inactive toggle, manager-only (`staff_screen.dart`)
-- Basic reports: today / week / month totals (`reports_screen.dart`)
-
-## What's not included (next steps)
-
-- Barcode scanning
-- Receipt printing
-- Offline queueing for sales made without connectivity
-- Push notifications (low stock alerts, etc.)
-
-Let me know which of these you want next and I'll build it out.
+flutter_native_splash:
+  color: "#4F46E5"
+  image: assets/icon/icon.png
+  android_12:
+    image: assets/icon/icon.png
+    color: "#4F46E5"

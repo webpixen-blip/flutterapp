@@ -1,0 +1,97 @@
+# POS Mobile App (Flutter)
+
+Multi-tenant POS mobile client connecting to your Firebase backend
+(project: `luminous-smithy-498007-m1`). Modern colorful UI, animations,
+and device-level security hardening on top of your existing tenant isolation.
+
+## What's new in this version
+
+- **Colorful modern theme** (`lib/theme/app_theme.dart`) — indigo → purple → pink
+  gradient brand, Google Fonts (Plus Jakarta Sans), Material 3.
+- **Generated app icon** — colorful gradient icon with a cart mark
+  (`assets/icon/icon.png`), auto-applied to all Android densities via
+  `flutter_launcher_icons` in CI.
+- **Native splash screen** via `flutter_native_splash`, matching brand colors.
+- **Animations** — animated screen transitions (fade + slide), animated
+  add-to-cart card feedback, animated tab switching.
+- **Security hardening**:
+  - Biometric / device-PIN **app lock** (`lib/services/security_service.dart`,
+    `lib/screens/lock_screen.dart`) — re-locks on app resume and after 5 minutes
+    idle, important for a shared supermarket counter device.
+  - `android:allowBackup="false"` — blocks ADB/cloud backup extraction of app data.
+  - `android:usesCleartextTraffic="false"` — HTTPS-only network traffic.
+  - ProGuard + resource shrinking enabled on release builds.
+  - Tenant isolation still enforced the same way as before: `businessId`/`role`
+    read only from Firebase Auth **custom claims**, Firestore paths scoped under
+    `businesses/{businessId}/...`, mirrored by your Security Rules.
+
+## IMPORTANT — before you build for real
+
+1. **Replace the placeholder `android/app/google-services.json`.**
+   It's a dummy file (fake project number/API key) included only so the
+   Google Services Gradle plugin doesn't fail the build. Get the real one from:
+   Firebase Console → Project settings → your Android app → download
+   `google-services.json` → replace the file at `android/app/google-services.json`.
+   If you haven't registered an Android app in Firebase yet, add one with
+   package name `com.pixen.posapp` (or change `applicationId`/`namespace` in
+   `android/app/build.gradle` and `MainActivity.kt`'s package to match whatever
+   you register).
+2. **Replace `firebase_options.dart`** the same way — run `flutterfire configure`
+   locally once you have the Flutter SDK, or hand-fill the real `apiKey`/`appId`
+   values from the Firebase Console.
+3. **Release signing**: this project currently release-signs with a throwaway
+   debug keystore (`android/app/debug.keystore`) so CI builds succeed
+   out of the box. This is fine for internal testing, but before selling this
+   app / publishing anywhere, generate a real upload keystore:
+   ```bash
+   keytool -genkey -v -keystore upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+   ```
+   then point `signingConfigs.release` in `android/app/build.gradle` at it
+   (store the keystore path/passwords in `android/key.properties`, which is
+   already gitignored — never commit real signing credentials).
+
+## Firestore schema this app expects
+
+```
+businesses/{businessId}/products/{productId}
+  { name, price, stock, category, imageUrl }
+
+businesses/{businessId}/sales/{saleId}
+  { items: [{productId, name, price, quantity}], total, cashierId, cashierName, createdAt }
+
+businesses/{businessId}/staff/{staffId}
+  { name, email, role, active }
+```
+
+## CI build
+
+`.github/workflows/build.yml` builds a release APK on every push to `main`
+(or manually via "Run workflow"). It no longer needs `flutter create` — the
+`android/` folder is committed with `minSdkVersion 23` already baked in
+(Firebase Auth 23.x requires it), so that recurring Gradle error is gone for good.
+Steps: `flutter pub get` → generate icon → generate splash → `flutter build apk --release`
+→ upload `release-apk` artifact. Download it from the Actions run's Artifacts section.
+
+## Local setup (optional, if you have Flutter SDK installed)
+
+```bash
+flutter pub get
+dart run flutter_launcher_icons
+dart run flutter_native_splash:create
+flutter run
+```
+
+## Roles
+
+`owner` / `manager` get Inventory management, Staff, and Reports tabs.
+`cashier` only sees Sell (POS) and read-only Inventory.
+
+## Not yet included (next steps)
+
+- Barcode scanning
+- Receipt printing
+- Offline sale queueing
+- Low-stock push notifications
+- iOS build (Android-focused for now — say the word and I'll add it)
+
+Let me know what to build next.
