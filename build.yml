@@ -25,20 +25,60 @@ and device-level security hardening on top of your existing tenant isolation.
     read only from Firebase Auth **custom claims**, Firestore paths scoped under
     `businesses/{businessId}/...`, mirrored by your Security Rules.
 
-## IMPORTANT — before you build for real
+## Firebase project: pixen-product
 
-1. **Replace the placeholder `android/app/google-services.json`.**
-   It's a dummy file (fake project number/API key) included only so the
-   Google Services Gradle plugin doesn't fail the build. Get the real one from:
-   Firebase Console → Project settings → your Android app → download
-   `google-services.json` → replace the file at `android/app/google-services.json`.
-   If you haven't registered an Android app in Firebase yet, add one with
-   package name `com.pixen.posapp` (or change `applicationId`/`namespace` in
-   `android/app/build.gradle` and `MainActivity.kt`'s package to match whatever
-   you register).
-2. **Replace `firebase_options.dart`** the same way — run `flutterfire configure`
-   locally once you have the Flutter SDK, or hand-fill the real `apiKey`/`appId`
-   values from the Firebase Console.
+This app is now wired to the real `pixen-product` Firebase project:
+- `android/app/google-services.json` — real config (uploaded by you)
+- `lib/firebase_options.dart` — real Android `apiKey`/`appId`/`projectId`
+  (iOS is still a placeholder; run `flutterfire configure` if/when you add iOS)
+
+## Multi-business registration (new)
+
+`lib/screens/register_business_screen.dart` lets a brand-new business owner
+sign up from the app itself (reachable via "New business? Register here" on
+the login screen). It does **not** create the Firebase Auth user or the
+`businesses/{businessId}` document directly — that would let a malicious
+client forge a businessId or self-grant the `owner` role.
+
+Instead it calls an HTTPS Callable Cloud Function named **`registerBusiness`**
+(`lib/services/business_service.dart`). **You need to implement this function
+in your backend** if it doesn't already exist, doing all of this atomically:
+
+```js
+exports.registerBusiness = functions.https.onCall(async (data, context) => {
+  const { businessName, ownerName, email, password } = data;
+  // 1. Validate input (length, format, profanity, disposable-email block, etc.)
+  // 2. Check businessName/email uniqueness
+  // 3. Create the Firebase Auth user: admin.auth().createUser({ email, password })
+  // 4. Create businesses/{businessId} with { name: businessName, ownerName, createdAt }
+  // 5. admin.auth().setCustomUserClaims(uid, { businessId, role: 'owner' })
+  // 6. return { businessId }
+});
+```
+
+**Security musts for this endpoint specifically** (it's public/unauthenticated,
+so it's the highest-risk entry point in the whole system):
+- Enable **Firebase App Check** and enforce it on this function, so only your
+  real app can call it (blocks scripted abuse).
+- Rate-limit by IP and by email (e.g. via Firestore counters or a service like
+  Cloud Armor) to stop signup spam / brute-force account creation.
+- Return generic errors (already done client-side) — never confirm/deny
+  whether a specific email is already registered.
+- Enforce password strength server-side too (the client check is UX only,
+  never trust it as the real control).
+
+## Mobile-friendly layout
+
+The POS screen now adapts: on phones (<700px wide) the product grid is
+full-width with a floating cart bar that opens a swipe-up sheet; on
+tablets/desktop it keeps the side-by-side product+cart layout.
+
+## IMPORTANT — before you sell/publish this app
+
+1. ~~Replace the placeholder google-services.json~~ ✅ done — real config from
+   `pixen-product` is in place.
+2. ~~Replace firebase_options.dart~~ ✅ done for Android. iOS still needs
+   `flutterfire configure` if you add an iOS build later.
 3. **Release signing**: this project currently release-signs with a throwaway
    debug keystore (`android/app/debug.keystore`) so CI builds succeed
    out of the box. This is fine for internal testing, but before selling this
