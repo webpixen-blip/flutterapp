@@ -17,7 +17,13 @@ jobs:
           channel: 'stable'
 
       - name: Create native platform folders (if missing)
-        run: flutter create --platforms=android,ios .
+        run: |
+          if [ ! -d "android" ]; then
+            flutter create --platforms=android,ios .
+          fi
+
+      - name: Fix minSdkVersion for Firebase Auth
+        run: sed -i 's/minSdkVersion.*flutter.minSdkVersion/minSdkVersion 23/' android/app/build.gradle
 
       - name: Get dependencies
         run: flutter pub get
